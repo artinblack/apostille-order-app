@@ -1,8 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Separator } from "@/components/ui/separator";
 import SignaturePad from "@/components/SignaturePad";
 import PriceSummary from "@/components/PriceSummary";
 import dynamic from "next/dynamic";
@@ -20,20 +24,19 @@ interface Props {
 }
 
 export default function Step5ReviewPay({ state, onChange, onSubmit, onBack, submitting }: Props) {
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors]   = useState<Record<string, string>>({});
   const [paypalDone, setPaypalDone] = useState(false);
 
-  const plan = state.selectedPlan ? PLANS[state.selectedPlan as keyof typeof PLANS] : null;
-  const planSubtotalNum = plan ? plan.price * state.docCount : 0;
-  const addonsNum       = parseFloat(state.addonsSubtotal?.replace("$", "") || "0");
-  const shippingNum     = parseFloat(state.shippingCost?.replace("$", "") || "0");
-  const baseNum         = planSubtotalNum + addonsNum + shippingNum;
-  const paypalFeeNum    = state.paymentMethod === "paypal" ? baseNum * PAYPAL_FEE_RATE : 0;
-  const totalNum        = baseNum + paypalFeeNum;
+  const plan        = state.selectedPlan ? PLANS[state.selectedPlan as keyof typeof PLANS] : null;
+  const baseNum     = (plan ? plan.price * state.docCount : 0)
+    + parseFloat(state.addonsSubtotal?.replace("$", "") || "0")
+    + parseFloat(state.shippingCost?.replace("$", "") || "0");
+  const paypalFeeNum = state.paymentMethod === "paypal" ? baseNum * PAYPAL_FEE_RATE : 0;
+  const totalNum     = baseNum + paypalFeeNum;
 
   function syncTotals(method: "paypal" | "zelle") {
-    const fee    = method === "paypal" ? baseNum * PAYPAL_FEE_RATE : 0;
-    const total  = baseNum + fee;
+    const fee   = method === "paypal" ? baseNum * PAYPAL_FEE_RATE : 0;
+    const total = baseNum + fee;
     onChange({
       paymentMethod:   method,
       paypalFee:       fmt(fee),
@@ -44,205 +47,205 @@ export default function Step5ReviewPay({ state, onChange, onSubmit, onBack, subm
 
   function validate() {
     const e: Record<string, string> = {};
-    if (!state.signature)           e.signature = "Please sign the form";
-    if (!state.signatureDate)       e.date       = "Please enter the date";
-    if (!state.paymentMethod)       e.payment    = "Please select a payment method";
+    if (!state.signature)     e.signature = "Please sign the form";
+    if (!state.signatureDate) e.date      = "Please enter the date";
+    if (!state.paymentMethod) e.payment   = "Please select a payment method";
     if (state.paymentMethod === "paypal" && !paypalDone)
       e.paypal = "Please complete PayPal payment first";
     setErrors(e);
     return Object.keys(e).length === 0;
   }
 
-  async function handleZelleSubmit() {
-    if (validate()) await onSubmit();
-  }
-
-  function handlePaypalApprove(data: {
-    orderId: string;
-    transactionId: string;
-    payer: string;
-    payerEmail: string;
-    fee: string;
-  }) {
-    onChange({
-      paypalOrderId:       data.orderId,
-      paypalTransactionId: data.transactionId,
-      paypalPayer:         data.payer,
-      paypalPayerEmail:    data.payerEmail,
-      paypalFee:           data.fee,
-    });
-    setPaypalDone(true);
-  }
-
-  // Auto-submit after PayPal approval
-  useState(() => {
-    if (paypalDone && state.paymentMethod === "paypal") {
-      onSubmit();
-    }
-  });
-
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-semibold text-slate-900">Review & Pay</h2>
-        <p className="text-slate-500 mt-1 text-sm">Almost done — review your order and sign.</p>
+      <div className="space-y-1">
+        <h2 className="text-2xl font-semibold tracking-tight">Review & Pay</h2>
+        <p className="text-muted-foreground text-sm">Review your order, sign, and complete payment.</p>
       </div>
 
-      <PriceSummary state={{ ...state, paymentMethod: state.paymentMethod }} />
+      {/* Price summary */}
+      <PriceSummary state={state} />
 
-      {/* Order details recap */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-2 text-sm">
-        <h3 className="font-semibold text-slate-800">Order Details</h3>
-        <div className="text-slate-600 space-y-1">
-          <p><span className="font-medium">Name:</span> {state.firstName} {state.lastName}</p>
-          <p><span className="font-medium">Email:</span> {state.email}</p>
-          <p><span className="font-medium">Plan:</span> {state.planLabel} ({state.planPrice}/doc)</p>
-          <p><span className="font-medium">Documents:</span> {state.docCount}</p>
-          <p><span className="font-medium">Destination:</span> {state.destinationCountry}</p>
-          <p><span className="font-medium">Shipping to:</span> {state.returnName}, {state.returnCity} — {state.returnMailing}</p>
-        </div>
-      </div>
+      {/* Order recap */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Order Summary</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm text-muted-foreground">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+            <span className="font-medium text-foreground">Name</span>
+            <span>{state.firstName} {state.lastName}</span>
+            <span className="font-medium text-foreground">Email</span>
+            <span>{state.email}</span>
+            <span className="font-medium text-foreground">Plan</span>
+            <span>{state.planLabel} ({state.planPrice}/doc × {state.docCount})</span>
+            <span className="font-medium text-foreground">Destination</span>
+            <span>{state.destinationCountry}</span>
+            <span className="font-medium text-foreground">Ship to</span>
+            <span>{state.returnName}, {state.returnCity} — {state.returnMailingLabel || state.returnMailing}</span>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Signature */}
-      <div className="space-y-3">
-        <h3 className="font-semibold text-slate-800">Acknowledgement & Signature</h3>
-        <p className="text-xs text-slate-500 leading-relaxed">
-          By signing below, I confirm that all information provided is accurate and I authorize
-          US Authentication Services to process my documents for apostille certification.
-        </p>
-        <SignaturePad
-          value={state.signature}
-          onChange={sig => onChange({ signature: sig })}
-        />
-        {errors.signature && <p className="text-xs text-red-500">{errors.signature}</p>}
-
-        <div className="space-y-1.5">
-          <Label htmlFor="sigDate">Date <span className="text-red-500">*</span></Label>
-          <Input
-            id="sigDate"
-            type="date"
-            value={state.signatureDate}
-            onChange={e => onChange({ signatureDate: e.target.value })}
-            className={`max-w-xs ${errors.date ? "border-red-400" : ""}`}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Acknowledgement & Signature</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            By signing below I confirm all information is accurate and authorize US Authentication
+            Services to process my documents for apostille certification.
+          </p>
+          <SignaturePad
+            value={state.signature}
+            onChange={sig => onChange({ signature: sig })}
           />
-          {errors.date && <p className="text-xs text-red-500">{errors.date}</p>}
+          {errors.signature && <p className="text-xs text-destructive">{errors.signature}</p>}
+          <div className="space-y-2">
+            <Label htmlFor="sigDate">
+              Date <span className="text-destructive">*</span>
+            </Label>
+            <Input
+              id="sigDate"
+              type="date"
+              value={state.signatureDate}
+              onChange={e => onChange({ signatureDate: e.target.value })}
+              className="max-w-[200px]"
+              aria-invalid={!!errors.date}
+            />
+            {errors.date && <p className="text-xs text-destructive">{errors.date}</p>}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Payment */}
+      <div className="space-y-4">
+        <div className="space-y-1">
+          <Label className="text-base font-semibold">
+            Payment Method <span className="text-destructive">*</span>
+          </Label>
+          {errors.payment && <p className="text-xs text-destructive">{errors.payment}</p>}
         </div>
-      </div>
 
-      {/* Payment method selection */}
-      <div className="space-y-3">
-        <h3 className="font-semibold text-slate-800">Payment Method</h3>
-        {errors.payment && <p className="text-xs text-red-500">{errors.payment}</p>}
-
-        <div className="grid grid-cols-2 gap-3">
+        <RadioGroup
+          value={state.paymentMethod}
+          onValueChange={v => v && syncTotals(v as "paypal" | "zelle")}
+          className="grid grid-cols-2 gap-3"
+        >
           {(["paypal", "zelle"] as const).map(method => (
-            <button
+            <Label
               key={method}
-              onClick={() => syncTotals(method)}
-              className={`rounded-xl border-2 p-4 text-left transition-all ${
+              htmlFor={`pay-${method}`}
+              className={`flex flex-col rounded-xl border-2 p-4 cursor-pointer transition-all ${
                 state.paymentMethod === method
-                  ? "border-amber-500 bg-amber-50"
-                  : "border-slate-200 hover:border-amber-300 bg-white"
+                  ? "border-amber-500 bg-amber-50/50 shadow-sm"
+                  : "border-border bg-card hover:border-amber-300"
               }`}
             >
-              <div className="font-semibold text-slate-800 capitalize">{method}</div>
-              {method === "paypal" && (
-                <div className="text-xs text-slate-500 mt-0.5">
-                  Credit card · 4% fee → {fmt(totalNum)}
-                </div>
-              )}
-              {method === "zelle" && (
-                <div className="text-xs text-slate-500 mt-0.5">
-                  Bank transfer · No fee → {fmt(baseNum)}
-                </div>
-              )}
-            </button>
+              <RadioGroupItem value={method} id={`pay-${method}`} className="sr-only" />
+              <span className="font-semibold capitalize">{method}</span>
+              <span className="text-xs text-muted-foreground mt-0.5">
+                {method === "paypal"
+                  ? `Credit card · 4% fee → ${fmt(baseNum * (1 + PAYPAL_FEE_RATE))}`
+                  : `Bank transfer · No fee → ${fmt(baseNum)}`}
+              </span>
+            </Label>
           ))}
-        </div>
+        </RadioGroup>
 
-        {/* PayPal button */}
+        {/* PayPal flow */}
         {state.paymentMethod === "paypal" && (
-          <div className="space-y-2">
-            {!paypalDone ? (
-              <>
-                <p className="text-sm text-slate-600">
-                  Complete payment of <strong>{fmt(totalNum)}</strong> via PayPal to submit your order.
-                </p>
-                {errors.paypal && <p className="text-xs text-red-500">{errors.paypal}</p>}
-                <div className="max-w-sm">
-                  <PayPalButton
-                    baseTotal={baseNum}
-                    onApprove={data => {
-                      handlePaypalApprove(data);
-                      // Validate then auto-submit
-                      setTimeout(() => {
-                        if (state.signature && state.signatureDate) {
-                          onSubmit();
-                        }
-                      }, 200);
-                    }}
-                    onError={() => setErrors(e => ({ ...e, paypal: "PayPal payment failed. Please try again." }))}
-                  />
+          <Card>
+            <CardContent className="pt-5 space-y-3">
+              {!paypalDone ? (
+                <>
+                  <p className="text-sm text-muted-foreground">
+                    Complete payment of <strong className="text-foreground">{fmt(totalNum)}</strong> to submit your order.
+                  </p>
+                  {errors.paypal && <p className="text-xs text-destructive">{errors.paypal}</p>}
+                  <div className="max-w-sm">
+                    <PayPalButton
+                      baseTotal={baseNum}
+                      onApprove={data => {
+                        onChange({
+                          paypalOrderId:       data.orderId,
+                          paypalTransactionId: data.transactionId,
+                          paypalPayer:         data.payer,
+                          paypalPayerEmail:    data.payerEmail,
+                          paypalFee:           data.fee,
+                        });
+                        setPaypalDone(true);
+                        setTimeout(() => {
+                          if (state.signature && state.signatureDate) onSubmit();
+                        }, 200);
+                      }}
+                      onError={() =>
+                        setErrors(e => ({ ...e, paypal: "PayPal payment failed. Please try again." }))
+                      }
+                    />
+                  </div>
+                </>
+              ) : (
+                <div className="flex items-center gap-2 text-green-700 text-sm font-medium">
+                  <span className="text-lg">✓</span>
+                  Payment of {fmt(totalNum)} approved — submitting order…
                 </div>
-              </>
-            ) : (
-              <div className="bg-green-50 border border-green-200 rounded-lg px-4 py-3 text-sm text-green-700 font-medium">
-                ✓ Payment of {fmt(totalNum)} approved — submitting your order…
-              </div>
-            )}
-          </div>
+              )}
+            </CardContent>
+          </Card>
         )}
 
-        {/* Zelle instructions */}
+        {/* Zelle flow */}
         {state.paymentMethod === "zelle" && (
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-5 space-y-3 text-sm">
-            <h4 className="font-semibold text-blue-800">Zelle Payment Instructions</h4>
-            <p className="text-blue-700">
-              Send <strong>{fmt(baseNum)}</strong> via Zelle to:
-            </p>
-            <div className="bg-white border border-blue-200 rounded-lg px-4 py-3 font-mono text-blue-900 font-bold text-center">
-              info@usauthentication.com
-            </div>
-            <p className="text-blue-600 text-xs">
-              Use your order reference as the payment memo. We will confirm your order once payment is received.
-            </p>
-            <div className="space-y-1.5">
-              <Label>Your Zelle email or phone (so we can match the payment)</Label>
-              <Input
-                value={state.zellePayerEmail}
-                onChange={e => onChange({ zellePayerEmail: e.target.value })}
-                placeholder="your@email.com or 555-123-4567"
-              />
-            </div>
-          </div>
+          <Card className="border-blue-200 bg-blue-50/50">
+            <CardContent className="pt-5 space-y-4">
+              <div>
+                <p className="text-sm font-semibold text-blue-900">
+                  Send <span className="text-amber-700">{fmt(baseNum)}</span> via Zelle to:
+                </p>
+                <div className="mt-2 rounded-lg bg-white border border-blue-200 px-4 py-2.5 font-mono text-blue-900 font-bold text-center text-sm">
+                  info@usauthentication.com
+                </div>
+                <p className="text-xs text-blue-600 mt-2">
+                  Include your order reference as the payment memo. We confirm once payment is received.
+                </p>
+              </div>
+              <Separator className="bg-blue-200" />
+              <div className="space-y-2">
+                <Label className="text-sm">Your Zelle email or phone (to match payment)</Label>
+                <Input
+                  value={state.zellePayerEmail}
+                  onChange={e => onChange({ zellePayerEmail: e.target.value })}
+                  placeholder="your@email.com or 555-123-4567"
+                  className="bg-white"
+                />
+              </div>
+            </CardContent>
+          </Card>
         )}
       </div>
 
-      <div className="flex gap-3 pt-2">
-        <button
-          onClick={onBack}
-          disabled={submitting}
-          className="flex-1 border border-slate-300 text-slate-700 font-semibold py-3 px-6 rounded-lg hover:bg-slate-50 transition-colors disabled:opacity-50"
-        >
+      <div className="flex gap-3 pt-1">
+        <Button variant="outline" onClick={onBack} disabled={submitting} className="flex-1 h-11">
           ← Back
-        </button>
-
+        </Button>
         {state.paymentMethod === "zelle" && (
-          <button
-            onClick={handleZelleSubmit}
+          <Button
+            onClick={() => { if (validate()) onSubmit(); }}
             disabled={submitting}
-            className="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+            className="flex-1 h-11 bg-amber-600 hover:bg-amber-700 text-white text-base"
           >
             {submitting ? (
-              <>
+              <span className="flex items-center gap-2">
                 <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
                 </svg>
                 Submitting…
-              </>
+              </span>
             ) : "Submit Order →"}
-          </button>
+          </Button>
         )}
       </div>
     </div>
